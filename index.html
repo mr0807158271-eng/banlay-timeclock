@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ลงเวลา - บ้านเลซี</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root { --bg:#fbf7ef; --card:#fff; --ink:#2b2622; --muted:#7a7068; --brand:#b5651d; --ok:#2e7d32; --bad:#c62828; --line:#e8dfd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  header { background:var(--brand); color:#fff; padding:16px 18px; }
+  header h1 { margin:0; font-size:18px; } header div { font-size:13px; opacity:.9; margin-top:2px; }
+  main { padding:14px; max-width:520px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card h2 { margin:0 0 10px; font-size:16px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; background:#eee; }
+  .pill.ok { background:#e6f4ea; color:var(--ok); } .pill.bad { background:#fdecea; color:var(--bad); }
+  button, select, input, textarea { font:inherit; }
+  .btn { width:100%; border:0; border-radius:12px; padding:15px; font-size:18px; font-weight:600; color:#fff; background:var(--brand); }
+  .btn:disabled { opacity:.4; }
+  .btn.in { background:var(--ok); } .btn.out { background:#455a64; }
+  .btn.ghost { background:#fff; color:var(--brand); border:2px solid var(--brand); font-size:16px; padding:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #preview { width:100%; max-height:260px; object-fit:cover; border-radius:12px; display:none; margin-bottom:10px; transform:scaleX(-1); }
+  label { display:block; font-size:14px; color:var(--muted); margin:8px 0 4px; }
+  select, input, textarea { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  ul { list-style:none; padding:0; margin:0; } li { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; display:flex; justify-content:space-between; }
+  #msg { position:fixed; left:12px; right:12px; bottom:16px; padding:14px; border-radius:12px; color:#fff; font-size:16px; display:none; z-index:9; text-align:center; }
+  .hide { display:none; }
+  details summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<header><h1>ลงเวลาทำงาน · บ้านเลซีฟู้ดแอนด์คาเฟ่</h1><div id="hello">กำลังเปิดระบบ…</div></header>
+<main>
+  <div id="loading" class="card">กำลังโหลด…</div>
+
+  <!-- ผูกบัญชีครั้งแรก -->
+  <div id="regBox" class="card hide">
+    <h2>ใช้งานครั้งแรก: เลือกชื่อของคุณ</h2>
+    <select id="regSelect"></select>
+    <div style="height:10px"></div>
+    <button class="btn" id="regBtn">ยืนยันว่าเป็นฉัน</button>
+    <p class="muted">หลังกดแล้ว ให้แจ้งผู้จัดการยืนยันในระบบ จึงจะลงเวลาได้</p>
+  </div>
+  <div id="waitBox" class="card hide">
+    <h2>รอผู้จัดการยืนยันบัญชี</h2>
+    <p class="muted">คุณผูกบัญชี LINE แล้ว แจ้งผู้จัดการให้ติ๊ก “ยืนยัน LINE” แล้วเปิดลิงก์นี้ใหม่</p>
+    <button class="btn ghost" onclick="location.reload()">โหลดใหม่</button>
+  </div>
+
+  <!-- หน้าหลัก -->
+  <div id="mainBox" class="hide">
+    <div class="card">
+      <div class="row"><b id="empName"></b><span class="muted" id="today"></span></div>
+      <div class="row"><span>กะวันนี้</span><span id="shift" class="pill"></span></div>
+      <div class="row"><span>เข้างาน</span><b id="tIn">–</b></div>
+      <div class="row"><span>ออกงาน</span><b id="tOut">–</b></div>
+    </div>
+
+    <div class="card">
+      <h2>1. ตำแหน่ง GPS</h2>
+      <div class="row"><span id="gpsText" class="muted">กำลังหาตำแหน่ง…</span><span id="gpsPill" class="pill">…</span></div>
+      <button class="btn ghost" id="gpsBtn">หาตำแหน่งใหม่</button>
+    </div>
+
+    <div class="card">
+      <h2>2. ถ่ายเซลฟี่</h2>
+      <img id="preview" alt="">
+      <input id="cam" type="file" accept="image/*" capture="user" class="hide">
+      <button class="btn ghost" id="camBtn">📷 เปิดกล้องถ่ายเซลฟี่</button>
+    </div>
+
+    <div class="card">
+      <h2>3. กดลงเวลา</h2>
+      <div class="two">
+        <button class="btn in" id="inBtn" disabled>เข้างาน</button>
+        <button class="btn out" id="outBtn" disabled>ออกงาน</button>
+      </div>
+      <p class="muted" id="hint">ต้องมี GPS ในรัศมีร้าน และรูปเซลฟี่ก่อน</p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>ลืมกด / เวลาผิด? ส่งขอแก้เวลา</summary>
+        <label>วันที่</label><input type="date" id="fDate">
+        <label>ประเภท</label>
+        <select id="fType"><option value="IN">เข้างาน</option><option value="OUT">ออกงาน</option></select>
+        <label>เวลาที่ถูกต้อง</label><input type="time" id="fTime">
+        <label>เหตุผล</label><textarea id="fReason" rows="2" placeholder="เช่น ลืมกดออกงาน โทรศัพท์แบตหมด"></textarea>
+        <div style="height:10px"></div>
+        <button class="btn" id="fixBtn">ส่งคำขอ</button>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>ประวัติ 14 วันล่าสุด</h2>
+      <ul id="hist"></ul>
+      <h2 style="margin-top:14px">คำขอแก้เวลา</h2>
+      <ul id="fixes"></ul>
+    </div>
+  </div>
+</main>
+<div id="msg"></div>
+
+<script>
+// ===== ตั้งค่า 2 บรรทัดนี้ (ไม่ใช่รหัสลับ) =====
+const LIFF_ID = '2012929666-CtXQGM7g';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzAto1WymBqqOHiHB0H2YDmHpXQaRsttrWryxtZ4PDKEbOpHaRSmgSQ0EV4MI7msjJcCg/exec';
+// =============================================
+
+const $ = id => document.getElementById(id);
+let ME = null, POS = null, PHOTO = null, busy = false;
+
+function toast(text, ok) {
+  const m = $('msg'); m.textContent = text; m.style.background = ok ? '#2e7d32' : '#c62828'; m.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = 'none', ok ? 3500 : 6000);
+}
+
+async function api(action, data) {
+  let idToken = liff.getIDToken();
+  try {
+    const p = JSON.parse(atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (p.exp * 1000 < Date.now() + 60000) { liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('กำลังเข้าสู่ระบบใหม่'); }
+  } catch (e) { if (e.message === 'กำลังเข้าสู่ระบบใหม่') throw e; }
+  const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ action, idToken }, data || {})) });
+  const j = await res.json();
+  if (j.code === 'AUTH') { liff.logout(); liff.login({ redirectUri: location.href }); }
+  return j;
+}
+
+function dist(a, b, c, d) {
+  const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r;
+  const h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function locate() {
+  $('gpsText').textContent = 'กำลังหาตำแหน่ง…'; $('gpsPill').className = 'pill'; $('gpsPill').textContent = '…';
+  if (!navigator.geolocation) { $('gpsText').textContent = 'เครื่องนี้ไม่รองรับ GPS'; return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    POS = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+    const m = Math.round(dist(POS.lat, POS.lng, ME.branch.lat, ME.branch.lng));
+    const inside = m <= ME.branch.radius;
+    $('gpsText').textContent = 'ห่างร้าน ' + m + ' ม. (ความแม่นยำ ±' + Math.round(POS.acc) + ' ม.)';
+    $('gpsPill').className = 'pill ' + (inside ? 'ok' : 'bad'); $('gpsPill').textContent = inside ? 'อยู่ในร้าน' : 'นอกรัศมี';
+    refreshButtons();
+  }, err => {
+    POS = null; refreshButtons();
+    $('gpsText').textContent = err.code === 1 ? 'ไม่ได้อนุญาตตำแหน่ง: เปิด Location และอนุญาตให้ LINE ใช้ตำแหน่ง' : 'หาตำแหน่งไม่ได้ ลองกดใหม่';
+    $('gpsPill').className = 'pill bad'; $('gpsPill').textContent = 'ไม่มี GPS';
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+
+function refreshButtons() {
+  const ready = POS && PHOTO && !busy;
+  const hasIn = !!$('tIn').dataset.v, hasOut = !!$('tOut').dataset.v;
+  $('inBtn').disabled = !ready || hasIn;
+  $('outBtn').disabled = !ready || !hasIn || hasOut;
+  $('hint').textContent = hasOut ? 'วันนี้ลงเวลาครบแล้ว ขอบคุณครับ' :
+    (!POS ? 'รอ GPS…' : !PHOTO ? 'ถ่ายเซลฟี่ก่อน' : 'พร้อมกดลงเวลา');
+}
+
+function compress(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 720, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.7));
+    };
+    img.onerror = bad; img.src = url;
+  });
+}
+
+async function clock(type) {
+  if (busy) return; busy = true; refreshButtons();
+  const btn = type === 'IN' ? $('inBtn') : $('outBtn'), label = btn.textContent;
+  btn.textContent = 'กำลังบันทึก…';
+  try {
+    const r = await api('clock', { type, lat: POS.lat, lng: POS.lng, acc: POS.acc, photo: PHOTO });
+    if (r.ok) { toast('บันทึก' + r.type + ' เวลา ' + r.time + ' น. ✅', true); PHOTO = null; $('preview').style.display = 'none'; await load(); }
+    else toast(r.error || 'บันทึกไม่สำเร็จ');
+  } catch (e) { toast('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'); }
+  btn.textContent = label; busy = false; refreshButtons();
+}
+
+function render() {
+  $('hello').textContent = 'สวัสดี ' + (ME.lineName || '');
+  ['loading', 'regBox', 'waitBox', 'mainBox'].forEach(id => $(id).classList.add('hide'));
+  if (!ME.registered) {
+    $('regSelect').innerHTML = '<option value="">— เลือกชื่อ —</option>' + ME.unlinked.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+    $('regBox').classList.remove('hide'); return;
+  }
+  if (!ME.confirmed) { $('waitBox').classList.remove('hide'); return; }
+  $('mainBox').classList.remove('hide');
+  $('empName').textContent = ME.emp.name; $('today').textContent = ME.today;
+  $('shift').textContent = ME.shift ? (ME.shift.code === 'OFF' ? 'วันหยุด' : ME.shift.code + ' ' + ME.shift.start + '–' + ME.shift.end) : 'ยังไม่มีกะ';
+  const todays = ME.records.filter(r => r.date === ME.today);
+  const i = todays.filter(r => r.type === 'เข้างาน').map(r => r.time).sort()[0] || '';
+  const o = todays.filter(r => r.type === 'ออกงาน').map(r => r.time).sort().pop() || '';
+  $('tIn').textContent = i || '–'; $('tIn').dataset.v = i; $('tOut').textContent = o || '–'; $('tOut').dataset.v = o;
+  $('hist').innerHTML = ME.records.length ? ME.records.map(r => `<li><span>${r.date} · ${r.type}${r.src !== 'LIFF' ? ' (แก้ไข)' : ''}</span><b>${r.time}</b></li>`).join('') : '<li class="muted">ยังไม่มีข้อมูล</li>';
+  $('fixes').innerHTML = ME.fixes.length ? ME.fixes.map(f => `<li><span>${f.date} ${f.type} ${f.time}</span><span class="pill ${f.status === 'อนุมัติ' ? 'ok' : f.status === 'ไม่อนุมัติ' ? 'bad' : ''}">${f.status}</span></li>`).join('') : '<li class="muted">ไม่มีคำขอ</li>';
+  if (!$('fDate').value) { $('fDate').value = ME.today; $('fDate').max = ME.today; }
+  refreshButtons();
+}
+
+async function load() {
+  const r = await api('me');
+  if (!r.ok) { $('loading').textContent = r.error || 'โหลดข้อมูลไม่ได้'; return false; }
+  ME = r; render(); return true;
+}
+
+async function start() {
+  if (LIFF_ID.indexOf('ใส่_') === 0) { $('loading').textContent = 'หน้านี้ขึ้นเว็บสำเร็จแล้ว ✅ — ขั้นต่อไป: สร้าง LIFF แล้วส่ง LIFF ID ให้ Claude'; return; }
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    if (await load() && ME.registered && ME.confirmed) locate();
+  } catch (e) { $('loading').textContent = 'เปิดระบบไม่ได้: ' + (e.message || e) + ' — กรุณาเปิดจากลิงก์ในกลุ่ม LINE'; }
+}
+
+$('gpsBtn').onclick = locate;
+$('camBtn').onclick = () => $('cam').click();
+$('cam').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { PHOTO = await compress(f); $('preview').src = PHOTO; $('preview').style.display = 'block'; $('camBtn').textContent = '📷 ถ่ายใหม่'; }
+  catch (_) { toast('อ่านรูปไม่ได้ ลองถ่ายใหม่'); }
+  e.target.value = ''; refreshButtons();
+};
+$('inBtn').onclick = () => clock('IN');
+$('outBtn').onclick = () => clock('OUT');
+$('regBtn').onclick = async () => {
+  const id = $('regSelect').value; if (!id) return toast('กรุณาเลือกชื่อ');
+  const name = $('regSelect').selectedOptions[0].text;
+  if (!confirm('ยืนยันว่าคุณคือ ' + name + ' ?')) return;
+  const r = await api('register', { empId: id });
+  if (r.ok) { toast('ผูกบัญชีแล้ว รอผู้จัดการยืนยัน', true); await load(); } else toast(r.error);
+};
+$('fixBtn').onclick = async () => {
+  const d = { date: $('fDate').value, type: $('fType').value, time: $('fTime').value, reason: $('fReason').value.trim() };
+  if (!d.date || !d.time || !d.reason) return toast('กรอกวันที่ เวลา และเหตุผลให้ครบ');
+  $('fixBtn').disabled = true;
+  const r = await api('fix', d);
+  $('fixBtn').disabled = false;
+  if (r.ok) { toast('ส่งคำขอแล้ว รอผู้จัดการอนุมัติ', true); $('fReason').value = ''; $('fTime').value = ''; await load(); } else toast(r.error);
+};
+start();
+</script>
+</body>
+</html>
