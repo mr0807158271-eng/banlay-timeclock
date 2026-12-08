@@ -29,14 +29,30 @@
   select, input, textarea { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; background:#fff; }
   ul { list-style:none; padding:0; margin:0; } li { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; display:flex; justify-content:space-between; }
   #msg { position:fixed; left:12px; right:12px; bottom:16px; padding:14px; border-radius:12px; color:#fff; font-size:16px; display:none; z-index:9; text-align:center; }
-  .hide { display:none; }
+  .hide { display:none !important; }
   details summary { cursor:pointer; font-weight:600; }
+  .seg { display:flex; background:#efe5d6; border-radius:12px; padding:4px; margin-bottom:12px; }
+  .seg button { flex:1; border:0; background:transparent; padding:10px; border-radius:9px; font-size:15px; color:#6d625a; }
+  .seg button.on { background:#fff; color:var(--brand); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.1); }
+  .stat { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .stat div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 4px; text-align:center; font-size:12px; color:var(--muted); }
+  .stat b { display:block; font-size:22px; color:var(--ink); }
+  .emp { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .emp .nm { font-weight:600; font-size:15px; } .emp .sub { font-size:13px; color:var(--muted); }
+  .pill.warn { background:#fff3e0; color:#e65100; } .pill.gray { background:#eee; color:#777; }
+  .mini { border:1px solid var(--brand); color:var(--brand); background:#fff; border-radius:8px; padding:6px 10px; font-size:13px; }
+  .mini.g { border-color:var(--ok); color:#fff; background:var(--ok); } .mini.r { border-color:var(--bad); color:var(--bad); }
+  table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t td, table.t th { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:20; padding:20px; }
+  #modal img { max-width:100%; max-height:70vh; border-radius:12px; } #modal .box { background:#fff; border-radius:14px; padding:12px; text-align:center; max-width:420px; }
+  .link { background:none; border:0; color:var(--brand); text-decoration:underline; font-size:14px; padding:8px; width:100%; }
 </style>
 </head>
 <body>
 <header><h1>ลงเวลาทำงาน · บ้านเลซีฟู้ดแอนด์คาเฟ่</h1><div id="hello">กำลังเปิดระบบ…</div></header>
 <main>
   <div id="loading" class="card">กำลังโหลด…</div>
+  <div id="modeSeg" class="seg hide"><button id="mEmp" class="on">ลงเวลาของฉัน</button><button id="mMgr">ผู้จัดการ</button></div>
 
   <!-- ผูกบัญชีครั้งแรก -->
   <div id="regBox" class="card hide">
@@ -103,7 +119,32 @@
       <ul id="fixes"></ul>
     </div>
   </div>
+  <!-- หน้าผู้จัดการ -->
+  <div id="mgrBox" class="hide">
+    <div class="seg" id="mTabs">
+      <button data-t="today" class="on">วันนี้</button><button data-t="person">รายคน</button>
+      <button data-t="approve">อนุมัติ</button><button data-t="pay">เงินเดือน</button>
+    </div>
+    <div id="t_today">
+      <div class="card"><div class="row"><input type="date" id="dDate" style="width:auto"><button class="mini" id="dReload">โหลดใหม่</button></div>
+        <div class="stat" id="dStat" style="margin-top:10px"></div><div id="dList" class="muted">กำลังโหลด…</div></div>
+    </div>
+    <div id="t_person" class="hide">
+      <div class="card"><label>พนักงาน</label><select id="pEmp"></select>
+        <div class="two" style="margin-top:6px"><div><label>ตั้งแต่</label><input type="date" id="pFrom"></div><div><label>ถึง</label><input type="date" id="pTo"></div></div>
+        <div style="height:10px"></div><button class="btn" id="pGo">ดูประวัติ</button></div>
+      <div id="pOut"></div>
+    </div>
+    <div id="t_approve" class="hide"><div id="aOut" class="card muted">กำลังโหลด…</div></div>
+    <div id="t_pay" class="hide">
+      <div class="card"><label>รอบ</label><select id="yLabel"></select>
+        <div style="height:10px"></div><button class="btn ghost" id="yRun">คำนวณรอบปัจจุบัน (ถึงเมื่อวาน)</button></div>
+      <div id="yOut"></div>
+    </div>
+  </div>
+  <div id="mgrReq" class="hide"><button class="link" id="reqBtn">ผู้จัดการ? ขอสิทธิ์เข้าหน้าผู้จัดการ</button></div>
 </main>
+<div id="modal"><div class="box"><img id="mImg" alt=""><p id="mCap" class="muted"></p><button class="btn" onclick="$('modal').style.display='none'">ปิด</button></div></div>
 <div id="msg"></div>
 
 <script>
@@ -190,9 +231,20 @@ async function clock(type) {
   btn.textContent = label; busy = false; refreshButtons();
 }
 
+let MODE = 'emp';
+const isMgr = () => ME && ME.manager && ME.manager.active;
 function render() {
   $('hello').textContent = 'สวัสดี ' + (ME.lineName || '');
-  ['loading', 'regBox', 'waitBox', 'mainBox'].forEach(id => $(id).classList.add('hide'));
+  ['loading', 'regBox', 'waitBox', 'mainBox', 'mgrBox', 'modeSeg', 'mgrReq'].forEach(id => $(id).classList.add('hide'));
+  if (isMgr()) {
+    if (!ME.registered) MODE = 'mgr';
+    else $('modeSeg').classList.remove('hide');
+    $('mEmp').classList.toggle('on', MODE === 'emp'); $('mMgr').classList.toggle('on', MODE === 'mgr');
+    if (MODE === 'mgr') { $('mgrBox').classList.remove('hide'); mgrInit(); return; }
+  } else {
+    $('mgrReq').classList.remove('hide');
+    if (ME.manager) { $('reqBtn').textContent = 'ส่งขอสิทธิ์ผู้จัดการแล้ว — รอเจ้าของร้านเปิดใช้'; $('reqBtn').disabled = true; }
+  }
   if (!ME.registered) {
     $('regSelect').innerHTML = '<option value="">— เลือกชื่อ —</option>' + ME.unlinked.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
     $('regBox').classList.remove('hide'); return;
@@ -222,7 +274,7 @@ async function start() {
   try {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-    if (await load() && ME.registered && ME.confirmed) locate();
+    if (await load() && ME.registered && ME.confirmed && MODE === 'emp') locate();
   } catch (e) { $('loading').textContent = 'เปิดระบบไม่ได้: ' + (e.message || e) + ' — กรุณาเปิดจากลิงก์ในกลุ่ม LINE'; }
 }
 
@@ -250,6 +302,120 @@ $('fixBtn').onclick = async () => {
   const r = await api('fix', d);
   $('fixBtn').disabled = false;
   if (r.ok) { toast('ส่งคำขอแล้ว รอผู้จัดการอนุมัติ', true); $('fReason').value = ''; $('fTime').value = ''; await load(); } else toast(r.error);
+};
+// ===== หน้าผู้จัดการ =====
+let MINIT = false, MTAB = 'today';
+const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = v => (Number(v) || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+const STC = { 'มาแล้ว': 'ok', 'สาย': 'warn', 'ยังไม่มา': 'bad', 'ยังไม่ถึงเวลา': 'gray', 'ลา': 'gray', 'มา (ไม่มีกะ)': 'warn' };
+function mgrInit() {
+  if (MINIT) return; MINIT = true;
+  $('dDate').value = ME.today;
+  if (!ME.manager.canApprove) document.querySelector('#mTabs [data-t=approve]').style.display = 'none';
+  if (!ME.manager.canPay) document.querySelector('#mTabs [data-t=pay]').style.display = 'none';
+  mTab('today');
+}
+function mTab(t) {
+  MTAB = t;
+  document.querySelectorAll('#mTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ['today', 'person', 'approve', 'pay'].forEach(x => $('t_' + x).classList.toggle('hide', x !== t));
+  if (t === 'today') loadDay(); if (t === 'person') loadEmps(); if (t === 'approve') loadPending(); if (t === 'pay') loadPay('');
+}
+async function loadDay() {
+  $('dList').textContent = 'กำลังโหลด…';
+  const r = await api('mgrToday', { date: $('dDate').value });
+  if (!r.ok) { $('dList').textContent = r.error; return; }
+  const c = r.count, n = k => c[k] || 0;
+  $('dStat').innerHTML = `<div><b>${n('มาแล้ว')}</b>มาแล้ว</div><div><b>${n('สาย')}</b>สาย</div><div><b>${n('ยังไม่มา')}</b>ยังไม่มา</div><div><b>${n('ยังไม่ถึงเวลา') + n('ลา')}</b>รอ/ลา</div>`;
+  $('dList').innerHTML = r.list.length ? r.list.map(x => `<div class="emp"><div><div class="nm">${esc(x.name)}</div>
+    <div class="sub">${x.shift ? 'กะ ' + esc(x.shift) + ' ' + esc(x.start) + '–' + esc(x.end) : 'ไม่มีกะ'} · เข้า ${x.in || '–'} · ออก ${x.out || '–'}${x.late ? ' · สาย ' + x.late + ' นาที' : ''}</div></div>
+    <div style="text-align:right;white-space:nowrap"><span class="pill ${STC[x.status] || ''}">${esc(x.status)}</span><br>
+    ${x.photoIn ? `<button class="mini" style="margin-top:4px" onclick="showPhoto('${esc(x.photoIn)}')">รูปเข้า</button>` : ''}
+    ${x.photoOut ? `<button class="mini" style="margin-top:4px" onclick="showPhoto('${esc(x.photoOut)}')">รูปออก</button>` : ''}</div></div>`).join('')
+    : '<p class="muted">ไม่มีพนักงานที่มีกะวันนี้</p>';
+}
+async function showPhoto(id) {
+  $('mImg').src = ''; $('mCap').textContent = 'กำลังโหลดรูป…'; $('modal').style.display = 'flex';
+  const r = await api('mgrPhoto', { recId: id });
+  if (!r.ok) { $('mCap').textContent = r.error; return; }
+  $('mImg').src = r.img; $('mCap').textContent = `${r.name} · ${r.type} ${r.time} น. · ห่างร้าน ${r.dist} ม.`;
+}
+let EMPS = null;
+async function loadEmps() {
+  if (EMPS) return;
+  const r = await api('mgrEmployees'); if (!r.ok) { $('pOut').innerHTML = `<div class="card">${esc(r.error)}</div>`; return; }
+  EMPS = r.emps;
+  $('pEmp').innerHTML = '<option value="">— เลือกพนักงาน —</option>' + EMPS.map(e => `<option value="${esc(e.id)}">${esc(e.name)}${e.dept ? ' (' + esc(e.dept) + ')' : ''}</option>`).join('');
+  $('pFrom').value = r.period.start; $('pTo').value = ME.today;
+}
+async function loadHistory() {
+  if (!$('pEmp').value) return toast('เลือกพนักงานก่อน');
+  $('pOut').innerHTML = '<div class="card muted">กำลังโหลด…</div>';
+  const r = await api('mgrHistory', { empId: $('pEmp').value, from: $('pFrom').value, to: $('pTo').value });
+  if (!r.ok) { $('pOut').innerHTML = `<div class="card">${esc(r.error)}</div>`; return; }
+  if (!r.sum) { $('pOut').innerHTML = '<div class="card muted">ไม่มีข้อมูลในช่วงนี้</div>'; return; }
+  const s = r.sum;
+  $('pOut').innerHTML = `<div class="card"><h2>${esc(r.name)}</h2><div class="stat"><div><b>${s.worked}</b>มาทำงาน</div><div><b>${s.absent}</b>ขาด</div>
+    <div><b>${s.lateCount}</b>สาย (ครั้ง)</div><div><b>${s.otHours}</b>OT ชม.</div></div>
+    <p class="muted">สายรวม ${s.lateMin} นาที · หักสาย ${money(s.lateBaht)} บาท · ลา (รับค่าจ้าง) ${s.paidLeave} วัน</p>
+    <table class="t"><tr><th>วันที่</th><th>กะ</th><th>เข้า</th><th>ออก</th><th>สถานะ</th></tr>
+    ${r.days.map(d => `<tr><td>${esc(d.date.slice(5))}</td><td>${esc(d.shift)}</td><td>${esc(d.in)}</td><td>${esc(d.out)}</td>
+      <td>${esc(d.status)}${d.late ? ' ' + d.late + 'น.' : ''}${d.ot ? ' · OT ' + d.ot + 'น.' : ''}${d.note ? '<br><span class="muted">' + esc(d.note) + '</span>' : ''}</td></tr>`).join('')}</table></div>`;
+}
+async function loadPending() {
+  $('aOut').innerHTML = 'กำลังโหลด…';
+  showPending(await api('mgrPending'));
+}
+function showPending(r) {
+  if (!r.ok) { $('aOut').textContent = r.error; return; }
+  let h = `<h2>คำขอแก้เวลา (${r.fixes.length})</h2>`;
+  h += r.fixes.length ? r.fixes.map(f => `<div class="emp"><div><div class="nm">${esc(f.name)}</div>
+      <div class="sub">${esc(f.date)} · ${esc(f.type)} ${esc(f.time)} น.<br>เหตุผล: ${esc(f.reason)}</div></div>
+      <div style="white-space:nowrap"><button class="mini g" onclick="decideFix('${esc(f.id)}',true)">อนุมัติ</button>
+      <button class="mini r" onclick="decideFix('${esc(f.id)}',false)">ไม่อนุมัติ</button></div></div>`).join('') : '<p class="muted">ไม่มีคำขอที่รออนุมัติ</p>';
+  h += `<h2 style="margin-top:16px">ยืนยันบัญชี LINE (${r.lines.length})</h2>`;
+  h += r.lines.length ? r.lines.map(e => `<div class="emp"><div><div class="nm">${esc(e.name)}</div><div class="sub">ชื่อใน LINE: ${esc(e.lineName)}</div></div>
+      <div style="white-space:nowrap"><button class="mini g" onclick="confirmLine('${esc(e.id)}',true)">ยืนยัน</button>
+      <button class="mini r" onclick="confirmLine('${esc(e.id)}',false)">ไม่ใช่</button></div></div>`).join('') : '<p class="muted">ไม่มีบัญชีที่รอยืนยัน</p>';
+  $('aOut').classList.remove('muted'); $('aOut').innerHTML = h;
+}
+async function decideFix(id, ok) {
+  if (!confirm(ok ? 'อนุมัติคำขอนี้?' : 'ไม่อนุมัติคำขอนี้?')) return;
+  const r = await api('mgrDecideFix', { id, approve: ok }); if (r.ok) toast(ok ? 'อนุมัติแล้ว ✅' : 'บันทึกแล้ว', true); showPending(r);
+}
+async function confirmLine(empId, ok) {
+  if (!confirm(ok ? 'ยืนยันว่าบัญชี LINE นี้เป็นของพนักงานคนนี้?' : 'ปฏิเสธ (ล้างการผูก LINE ให้เลือกชื่อใหม่)?')) return;
+  const r = await api('mgrConfirmLine', { empId, ok }); if (r.ok) toast('บันทึกแล้ว ✅', true); showPending(r);
+}
+function showPay(r) {
+  if (!r.ok) { $('yOut').innerHTML = `<div class="card">${esc(r.error)}</div>`; return; }
+  $('yLabel').innerHTML = r.labels.length ? r.labels.map(l => `<option ${l === r.label ? 'selected' : ''}>${esc(l)}</option>`).join('') : '<option>ยังไม่มีการสรุป</option>';
+  if (!r.list.length) { $('yOut').innerHTML = '<div class="card muted">ยังไม่มีข้อมูลสรุปเงินเดือน กด "คำนวณรอบปัจจุบัน" เพื่อดูยอดถึงเมื่อวาน</div>'; return; }
+  const w = r.list.filter(x => x.warn).length;
+  $('yOut').innerHTML = `<div class="card"><div class="row"><b>รวมสุทธิ ${money(r.total)} บาท</b><span class="pill ${w ? 'warn' : 'ok'}">${w ? 'ข้อควรตรวจ ' + w + ' คน' : 'ไม่มีข้อควรตรวจ'}</span></div>
+    <p class="muted">คำนวณเมื่อ ${esc(r.list[0].at)}</p>
+    ${r.list.map(x => `<details class="emp" style="display:block"><summary><span class="nm">${esc(x.name)}</span> · <b>${money(x.net)}</b> บาท ${x.warn ? '<span class="pill warn">ตรวจ</span>' : ''}</summary>
+      <div class="sub" style="margin-top:6px">${esc(x.type)} · ค่าจ้าง ${money(x.base)} · มา ${esc(x.worked)} วัน · ขาด ${esc(x.absent)} วัน<br>
+      สาย ${esc(x.lateMin)} นาที (−${money(x.lateBaht)}) · OT ${esc(x.otHours)} ชม. (+${money(x.otPay)})<br>
+      หักขาด −${money(x.absentDeduct)} · ประกันสังคม −${money(x.sso)} · หักอื่น −${money(x.other)}
+      ${x.warn ? '<br><span style="color:#e65100">⚠ ' + esc(x.warn) + '</span>' : ''}</div></details>`).join('')}</div>`;
+}
+async function loadPay(label) { $('yOut').innerHTML = '<div class="card muted">กำลังโหลด…</div>'; showPay(await api('mgrPayroll', { label })); }
+
+$('mEmp').onclick = () => { MODE = 'emp'; render(); if (ME.registered && ME.confirmed && !POS) locate(); };
+$('mMgr').onclick = () => { MODE = 'mgr'; render(); };
+document.querySelectorAll('#mTabs button').forEach(b => b.onclick = () => mTab(b.dataset.t));
+$('dReload').onclick = loadDay; $('dDate').onchange = loadDay;
+$('pGo').onclick = loadHistory;
+$('yLabel').onchange = () => loadPay($('yLabel').value);
+$('yRun').onclick = async () => {
+  if (!confirm('คำนวณเงินเดือนรอบปัจจุบันถึงเมื่อวาน? (ใช้เวลาประมาณ 10–30 วินาที)')) return;
+  $('yRun').disabled = true; $('yOut').innerHTML = '<div class="card muted">กำลังคำนวณ…</div>';
+  showPay(await api('mgrRunPayroll')); $('yRun').disabled = false;
+};
+$('reqBtn').onclick = async () => {
+  if (!confirm('ส่งคำขอสิทธิ์ผู้จัดการ? เจ้าของร้านต้องติ๊ก "เปิดใช้" ในชีตก่อนจึงจะเข้าได้')) return;
+  const r = await api('requestManager'); if (r.ok) { toast('ส่งคำขอแล้ว แจ้งเจ้าของร้านให้เปิดสิทธิ์', true); await load(); } else toast(r.error);
 };
 start();
 </script>
