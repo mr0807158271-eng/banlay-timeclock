@@ -23,6 +23,9 @@
   .card h2 { margin:0 0 10px; font-size:16px; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
   .muted { color:var(--muted); font-size:14px; }
+  .lbl { display:flex; align-items:center; gap:10px; }
+  .ic { width:34px; height:34px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; font-size:18px; font-style:normal; }
+  .ic.a { background:#e1f3f5; } .ic.b { background:#fff3d4; } .ic.c { background:#ece6fb; }
   .pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; background:#eee; }
   .pill.ok { background:#e6f4ea; color:var(--ok); } .pill.bad { background:#fdecea; color:var(--bad); }
   button, select, input, textarea { font:inherit; }
@@ -83,9 +86,9 @@
   <div id="mainBox" class="hide">
     <div class="card">
       <div class="row"><b id="empName"></b><span class="muted" id="today"></span></div>
-      <div class="row"><span>กะวันนี้</span><span id="shift" class="pill"></span></div>
-      <div class="row"><span>เข้างาน</span><b id="tIn">–</b></div>
-      <div class="row"><span>ออกงาน</span><b id="tOut">–</b></div>
+      <div class="row"><span class="lbl"><i class="ic a">🗓️</i>กะวันนี้</span><span id="shift" class="pill"></span></div>
+      <div class="row"><span class="lbl"><i class="ic b">🌤️</i>เข้างาน</span><b id="tIn">–</b></div>
+      <div class="row"><span class="lbl"><i class="ic c">🏡</i>ออกงาน</span><b id="tOut">–</b></div>
     </div>
 
     <div class="card">
